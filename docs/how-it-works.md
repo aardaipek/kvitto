@@ -132,8 +132,8 @@ you log in is your setting.
 The app receives numbers, model names, times, session and model call ids, a title and the state flags. For every log
 file read it also receives the size, the modification time and digests of the relative path and the content. It does not
 receive the raw log, and no message text or plain file path beyond what a title quotes. The container runs as a normal user, with a read only file system,
-no extra privileges and only the data volume. No log folder is mounted into it. It is reachable from this computer only,
-and needs the key.
+no extra privileges and only the data volume. No log folder is mounted into it. It is reachable from this computer only.
+Saved data needs the key or a browser session (see [The browser](#the-browser)).
 
 `backup <file>` writes a consistent copy of the database. `restore <file>` replaces everything with it, and accepts only
 a backup made by this app with the same schema that passes an integrity check. It takes a file of 350 MiB at most, and
@@ -149,7 +149,7 @@ With `KVITTO_HOME`, `config.json` in that folder names the project. The volume i
 address `http://127.0.0.1:<port>/open?code=…`. The app accepts the code once, within 60 seconds, answers with a session cookie
 (`HttpOnly`, `SameSite=Strict`, 12 hours) and redirects to `/`, so the code does not stay in the address bar. Codes and
 sessions are kept in memory, as hashes: they are not in the database or in backups, and restarting the app ends every
-session. Run `open` again then.
+browser session. Run `open` again then.
 
 - Only the app's own address is accepted as `Host`, and as `Origin` when there is one. No CORS permission is given.
 - The page's own files hold no data and need no cookie.
@@ -158,7 +158,7 @@ session. Run `open` again then.
 - Adding data, `backup` and `restore` need the key, which the browser never gets.
 - `Content-Security-Policy: default-src 'self'; frame-ancestors 'none'; base-uri 'none'`.
 
-The text `share` prints is made by `src/share.ts`, which the page can load as it is.
+The page uses the same file as `share`, `src/share.ts`, for its copied text and image.
 
 ## Adding a provider
 

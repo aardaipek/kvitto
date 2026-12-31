@@ -7,7 +7,7 @@
 - `share` prints one receipt as text to paste, with the title hidden unless you turn that off in the page's
   settings.
 - New wording in the terminal, for example "First message", "Re-reading earlier text" and "Estimated total (USD)".
-- A total that is only a minimum shows no shares.
+- When the total is only a minimum ("at least"), the receipt shows no percentages.
 - The app's `GET /v1/receipt` returns one calculated receipt.
 
 To update: `git pull`, `npm install && npm run build`, then `kvitto install` again. Saved receipts and backups are kept.

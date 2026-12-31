@@ -45,8 +45,6 @@ Docker is not needed for this. Before `install`, no setting is changed and nothi
 
 ## What works today
 
-Today:
-
 - Claude Code sessions
 - A receipt in the terminal
 - Saved receipts in a local Docker app, with `list`, `stats`, `backup` and `restore`
@@ -77,14 +75,14 @@ flags. For each log file read: its size, its modification time and digests of it
 and no message text or plain file path beyond what a title quotes.
 
 **In the browser:** `kvitto open` gives the browser a code that works once, within 60 seconds, and the browser gets a
-cookie for 12 hours. With it a page can read the saved receipts and change the settings. It cannot add, back up or
+cookie for 12 hours. With that cookie, the page can read the saved receipts and change the settings. It cannot add, back up or
 restore data, and it never gets the key. Browsers do not keep cookies apart by port, so another server on `127.0.0.1`
 that your browser visits can see the cookie, and could use it to read your receipts and change the settings. The
 address with the code is passed to the program that opens the browser, so other users of this computer may be able to
 see it for a moment.
 
-**Shared text:** `kvitto share` leaves out the session title unless you turn this off in the settings on the page that
-`kvitto open` shows. It also leaves the title out when the app cannot give the current setting. The text holds no
+**Shared receipts:** the text from `kvitto share`, and the text and image from the page, leave out the session title
+unless you choose to show it. The title also stays hidden when the app cannot give the current setting. They hold no
 session id and no time of day.
 
 **Not sent:** kvitto sends no data to the internet, has no telemetry, calls no model and spends no tokens. Installing
@@ -105,6 +103,7 @@ From the `kvitto` folder:
 npm link          # gives you the `kvitto` command
 kvitto install    # builds the image and starts the container
 kvitto scan       # saves the sessions you already have
+kvitto open       # shows them in your browser (macOS and Linux)
 ```
 
 Without `npm link`, write `node dist/src/cli.js` instead of `kvitto`.
@@ -180,8 +179,8 @@ and no shares are shown, unless the total is Claude Code's own estimate. [Detail
 
 ## Known limits
 
-- The total can be lower than Claude Code's own cost figure. The cause is not proven. When Claude Code has no current
-  figure for a session, the total is the sum from the log and can be low.
+- The total can be lower than Claude Code's own cost estimate. The cause is not proven. When Claude Code has no current
+  estimate for a session, the total is the sum from the log and can be low.
 - Claude Code deletes old logs (30 days by default). A session deleted before it was saved has no receipt.
 - The log format is not a documented interface and changes between versions.
 - A call copied into a forked session is recognised only when the log records where it came from.
