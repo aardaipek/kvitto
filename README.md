@@ -188,7 +188,7 @@ and no shares are shown, unless the total is Claude Code's own estimate. [Detail
 - Notices that another app sends as ordinary text can be counted as your message. This moves cost between the first and
   later lines; the total does not change.
 - Prices do not include batch discounts, negotiated discounts or taxes.
-- The whole tool has been tried on macOS only, and the page only in Safari and Chrome.
+- The whole tool has been tried on macOS only, and the page only in Chrome.
 
 ## Contributing
 
