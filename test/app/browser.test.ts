@@ -187,7 +187,7 @@ test("another page gets nothing with the cookie: Host, Origin and Sec-Fetch-Site
 test("the page is served with its policy, and only its own files", async () => {
   const { call, close } = await app();
   try {
-    for (const [path, type] of [["/", "text/html"], ["/app.js", "text/javascript"], ["/lib/share.js", "text/javascript"], ["/lib/strings.js", "text/javascript"]]) {
+    for (const [path, type] of [["/", "text/html"], ["/app.js", "text/javascript"], ["/lib/share.js", "text/javascript"], ["/lib/strings.js", "text/javascript"], ["/lib/board.js", "text/javascript"], ["/lib/dots.js", "text/javascript"], ["/lib/product.js", "text/javascript"], ["/favicon.ico", "image/x-icon"]]) {
       const got = await call("GET", path!);
       assert.equal(got.status, 200, path);
       assert.ok(String(got.headers["content-type"]).startsWith(type!), path);

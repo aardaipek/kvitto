@@ -63,12 +63,13 @@ const TYPES: Record<string, string> = {
   ".css": "text/css; charset=utf-8",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".ico": "image/x-icon",
   ".woff2": "font/woff2",
   ".txt": "text/plain; charset=utf-8",
 };
 
 /** The compiled modules the page shares with the terminal. None of them needs Node. */
-export const SHARED_MODULES = ["apps", "render", "share", "strings", "text"];
+export const SHARED_MODULES = ["apps", "board", "dots", "product", "render", "share", "strings", "text"];
 
 export interface Asset {
   type: string;
