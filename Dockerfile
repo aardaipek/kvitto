@@ -3,6 +3,7 @@ FROM node:24-slim
 WORKDIR /app
 COPY package.json ./
 COPY dist/src ./dist/src
+COPY web ./web
 RUN mkdir /data && chown node:node /data && chmod 700 /data
 USER node
 ENV NODE_ENV=production

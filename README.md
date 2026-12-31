@@ -14,17 +14,17 @@ A cost receipt for each Claude Code session, made on your computer. *Kvitto* is 
 ```text
 $ kvitto show
 Add CSV export to the report page · in progress
-TOTAL ≈ $0.76 · 400,820 tokens
+Estimated total (USD) ≈ $0.76 · 400,820 tokens
 
-Where did the tokens go?           Cost  Share
-First request                     $0.49    65%
-2 later messages                  $0.21    27%
-Re-reading what was already sent  $0.06     8%
+Where did the tokens go?   Cost  Share
+First message             $0.49    65%
+2 later messages          $0.21    27%
+Re-reading earlier text   $0.06     8%
 
 Claude Opus 5.6 · 3 messages
 Working time: 6 min
-The total is calculated from the session log.
-Calculated at API list prices; a subscription may not charge this separately
+This estimate uses the session log and standard API prices.
+Your actual charges may differ. Your subscription may cover this usage.
 ```
 
 Example output of `kvitto show` after install, from made-up data.
@@ -50,10 +50,12 @@ Today:
 - Claude Code sessions
 - A receipt in the terminal
 - Saved receipts in a local Docker app, with `list`, `stats`, `backup` and `restore`
+- One receipt as text to paste, with `share`
+- A page in your browser, with `open`. For now it is a plain list of receipts.
 - Optional automatic saving through Claude Code hooks (macOS and Linux). It is new and little tested.
 
-Not yet: Codex, Antigravity, a browser dashboard, sharing, an npm package, a prebuilt Docker image, and automatic saving
-on Windows.
+Not yet: Codex, Antigravity, the full browser dashboard, sharing as an image, an npm package, a prebuilt Docker image,
+and automatic saving and `open` on Windows.
 
 ## Privacy
 
@@ -73,6 +75,15 @@ kept in the database and in backups.
 **Stored in the database:** token counts, costs, model names, times, session and model call ids, titles and state
 flags. For each log file read: its size, its modification time and digests of its relative path and content. No raw log,
 and no message text or plain file path beyond what a title quotes.
+
+**In the browser:** `kvitto open` gives the browser a code that works once, within 60 seconds, and the browser gets a
+cookie for 12 hours. With it a page can read the saved receipts and change the settings. It cannot add, back up or
+restore data, and it never gets the key. Browsers do not keep cookies apart by port, so another server on `127.0.0.1`
+that your browser visits can see the cookie. The address with the code is passed to the program that opens the browser,
+so other users of this computer may be able to see it for a moment.
+
+**Shared text:** `kvitto share` leaves out the session title unless hiding it is turned off. It holds no session id and
+no time of day.
 
 **Not sent:** kvitto sends no data to the internet, has no telemetry, calls no model and spends no tokens. Installing
 downloads the build tools from npm and the Node base image from Docker Hub.
@@ -141,6 +152,8 @@ rm -rf ~/.kvitto
 | --- | --- |
 | `show [session]` | Receipt of one session, by id or id prefix (default: the most recent); saves it if the app is running |
 | `scan` | Reads the logs and saves what is new or changed |
+| `share [session]` | One receipt as text to paste; the title is hidden by default |
+| `open` | Collects new sessions, then opens the saved receipts in your browser (macOS and Linux) |
 | `list [--all]` | Saved receipts, newest first |
 | `stats [day\|week\|month\|year] [--all]` | Totals per period, model, app and line |
 | `config [set idle-hours <value>]` | Hours of silence after which a session counts as finished (1 to 720, default 24) |
@@ -148,18 +161,20 @@ rm -rf ~/.kvitto
 | `install [--port N]` / `uninstall` | Sets up or removes the app and the hook entries |
 | `doctor` | Checks Docker, the app, the hook entries and the logs |
 
-`--idle-hours N` changes the idle time for one `show` or `list`. If Docker is not running, `show` still prints the
-receipt from the log and says it was not saved.
+`--idle-hours N` changes the idle time for one `show`, `share` or `list`. If Docker is not running, `show` and `share`
+still print the receipt from the log and say it was not saved. `open` uses the program in `KVITTO_BROWSER`, when set, to
+open the address.
 
 ## How the numbers are computed
 
-- **First request** is the new input, cache writes, output and web search fees for your first message.
+- **First message** is the new input, cache writes, output and web search fees for your first message.
 - **Later messages** is the same for every message after it.
-- **Re-reading what was already sent** is what was read from the cache.
+- **Re-reading earlier text** is what was read from the cache.
 
-The receipt says how it got the total: Claude Code's own cost figure, that figure plus later usage, or the sum from the
-log. Costs calculated from the log use API list prices. A subscription may not charge this amount separately. When a
-cost cannot be read, the receipt says `Could not read` instead of zero. [Details](docs/how-it-works.md).
+The receipt says how it got the total: Claude Code's own cost estimate, that estimate plus later usage, or the sum from
+the log. Costs calculated from the log use standard API prices. Your actual charges may differ. When a cost cannot be
+read, the receipt says `Could not read` instead of zero. When part of a log cannot be read, the total says `at least`
+and no shares are shown. [Details](docs/how-it-works.md).
 
 ## Known limits
 
@@ -171,7 +186,7 @@ cost cannot be read, the receipt says `Could not read` instead of zero. [Details
 - Notices that another app sends as ordinary text can be counted as your message. This moves cost between the first and
   later lines; the total does not change.
 - Prices do not include batch discounts, negotiated discounts or taxes.
-- The whole tool has been tried on macOS only.
+- The whole tool has been tried on macOS only, and the page in Safari and Chrome only.
 
 ## Contributing
 

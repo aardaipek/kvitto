@@ -1,6 +1,6 @@
 {
   "name": "kvitto",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "private": true,
   "description": "Local cost receipts for Claude Code sessions: what each one cost and where the tokens went.",
   "license": "MIT",
@@ -30,6 +30,7 @@
   },
   "files": [
     "dist/src",
+    "web",
     "Dockerfile",
     ".dockerignore"
   ],

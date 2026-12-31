@@ -28,16 +28,16 @@ test("R2: statistics never show an unknown cost as zero", () => {
   const none = statsOf({ "s1.jsonl": [human(0), unknown] });
   assert.doesNotMatch(none, /\$0\.00/);
   assert.match(none, /claude-future-9\s+5\s+Could not read/);
-  assert.match(none, /TOTAL.*Could not read/);
+  assert.match(none, /Estimated total \(USD\).*Could not read/);
   const some = statsOf({ "s1.jsonl": [human(0), unknown, more()] });
-  assert.match(some, /TOTAL.*at least \$1\.00/);
+  assert.match(some, /Estimated total \(USD\).*at least \$1\.00/);
   assert.match(some, /claude-future-9\s+5\s+Could not read/);
 });
 
 test("R2: a cost record followed by an unreadable line is not current", () => {
   const r = receiptOf({ "s1.jsonl": [human(0), first, figure(9), "{broken"] });
   assert.notEqual(r.totalFrom, "provider");
-  assert.doesNotMatch(renderReceipt(r), /The total is Claude Code's own cost figure/);
+  assert.doesNotMatch(renderReceipt(r), /Claude Code reported this cost estimate/);
 });
 
 test("R6: waiting for an answer is not excluded while a command runs beside it", () => {
@@ -58,8 +58,8 @@ test("R7: a session that continues keeps the recorded gap and adds the later cal
   near(after.totals.costUsd, 10);
   near(after.gap!, 5);
   assert.equal(after.totalFrom, "record");
-  assert.match(renderReceipt(after), /plus \$5\.00 that Claude Code's last cost record had beyond the log/);
-  assert.match(renderReceipt(after), /The record itself is not current/);
+  assert.match(renderReceipt(after), /plus \$5\.00 that an earlier Claude Code estimate included without a breakdown/);
+  assert.match(renderReceipt(after), /an earlier Claude Code estimate included/);
 });
 
 test("R7: the record is left out when the calls before and after it cannot be told apart", () => {
@@ -104,17 +104,17 @@ test("S4: with a known total, a day holding an unpriced call is still only a min
   const out = statsBy("day", spread(DAY));
   assert.match(out, /2026-01-01\s+1\s+500,005\s+at least \$2\.00/);
   assert.match(out, /2026-01-02\s+1\s+250,000\s+at least \$1\.00/);
-  assert.match(out, /Not assigned to one period\s+—\s+\$7\.00/);
-  assert.match(out, /TOTAL\s+750,005\s+\$10\.00/);
+  assert.match(out, /Included in the total without a daily breakdown\s+—\s+\$7\.00/);
+  assert.match(out, /Estimated total \(USD\)\s+750,005\s+\$10\.00/);
   assert.match(out, /claude-future-9\s+5\s+Could not read/);
   // Only one of the two days shown: what is not assigned may belong to the other.
-  assert.match(statsBy("day", spread(DAY), 1), /TOTAL\s+250,000\s+at least \$1\.00/);
+  assert.match(statsBy("day", spread(DAY), 1), /Estimated total \(USD\)\s+250,000\s+at least \$1\.00/);
 });
 
 test("S4: weeks and months that hold the whole session are exact, and split ones are not", () => {
   for (const period of ["week", "month"] as const) {
     const out = statsBy(period, spread(DAY));
-    assert.match(out, /TOTAL\s+750,005\s+\$10\.00/);
+    assert.match(out, /Estimated total \(USD\)\s+750,005\s+\$10\.00/);
     assert.doesNotMatch(out, /\d{4}-\d\d(-\d\d)?\s+1\s+750,005\s+at least|Not assigned/);
   }
   const split = statsBy("month", spread(40 * DAY));
@@ -154,5 +154,5 @@ test("a figure below what the priced calls cost is not the total when a call can
 
 test("an unknown amount with nothing known beside it is not shown as at least zero", () => {
   const out = statsOf({ "s1.jsonl": [human(0), first, unreadable] });
-  assert.match(out, /Re-reading what was already sent\s+—\s+Could not read/);
+  assert.match(out, /Re-reading earlier text\s+—\s+Could not read/);
 });

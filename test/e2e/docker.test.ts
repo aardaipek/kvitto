@@ -81,12 +81,12 @@ test("receipts survive log deletion, a new container, and backup, wipe and resto
   assert.match(ok("scan"), /Saved: 0\. Unchanged: 2\./);
   const before = totals();
   assert.match(before[0]!, /first/);
-  assert.match(before[1]!, /Not detailed in the log/);
+  assert.match(before[1]!, /Cost without a breakdown/);
 
   rmSync(join(root, "projects", "-demo", "s1.jsonl"));
   assert.deepEqual(totals(), before);
   const gone = ok("show", "s1");
-  assert.match(gone, /TOTAL ≈ \$5\.00/);
+  assert.match(gone, /Estimated total \(USD\) ≈ \$5\.00/);
   assert.match(gone, /this is the saved receipt/);
 
   compose("up", "-d", "--force-recreate");
@@ -125,6 +125,44 @@ test("receipts survive log deletion, a new container, and backup, wipe and resto
   compose("up", "-d");
   await new Promise((done) => setTimeout(done, 2000));
   assert.match(ok("scan"), /Saved: 1\./);
+});
+
+test("open gives the default browser a code that works once; share prints the saved receipt", async () => {
+  ok("install");
+  const seen = join(home, "address");
+  const browser = join(home, "browser.sh");
+  writeFileSync(browser, `#!/bin/sh\nprintf '%s' "$1" > '${seen}'\n`, { mode: 0o700 });
+  const opened = spawnSync(process.execPath, [cli, "open"], { env: { ...env, KVITTO_BROWSER: browser }, encoding: "utf8" });
+  assert.equal(opened.status, 0, opened.stderr);
+  const address = new URL(readFileSync(seen, "utf8"));
+  const code = address.searchParams.get("code")!;
+  assert.equal(opened.stdout, `Opened ${address.origin} in your browser.\n`);
+
+  const first = await fetch(address, { redirect: "manual" });
+  assert.equal(first.status, 303);
+  const cookie = first.headers.get("set-cookie")!.split(";")[0]!;
+  assert.equal((await fetch(address, { redirect: "manual" })).headers.get("set-cookie"), null);
+  const page = await fetch(`${address.origin}/`);
+  assert.match(await page.text(), /<title>kvitto<\/title>/);
+  assert.equal((await fetch(`${address.origin}/lib/share.js`)).status, 200);
+  const list = await fetch(`${address.origin}/v1/list`, { headers: { cookie, "sec-fetch-site": "same-origin" } });
+  assert.equal(list.status, 200);
+  assert.equal((await fetch(`${address.origin}/v1/backup`, { headers: { cookie, "sec-fetch-site": "same-origin" } })).status, 401);
+  const logged = runDocker(docker, ["compose", "-p", project, "-f", join(home, "compose.yaml"), "logs", "--no-color"]);
+  for (const secret of [code, cookie.split("=")[1]!]) assert.ok(!(logged.out + logged.error).includes(secret));
+
+  const failed = spawnSync(process.execPath, [cli, "open"], {
+    env: { ...env, KVITTO_BROWSER: join(home, "no-such-program") },
+    encoding: "utf8",
+  });
+  assert.equal(failed.status, 1);
+  assert.equal(failed.stderr, "Could not open a browser.\n");
+
+  const shared = ok("share", "s2");
+  assert.match(shared, /^Estimated total \(USD\): /);
+  assert.match(shared, /^Claude Code session$/m);
+  assert.doesNotMatch(shared, /second/);
+  ok("uninstall");
 });
 
 /** The collector runs on its own: look until the list shows it. */

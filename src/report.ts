@@ -1,8 +1,8 @@
 /** The text of `list` and `stats`. */
-import { claudeAdapter } from "./providers/claude.js";
+import { appName } from "./apps.js";
 import { apportion, columns, money, atLeast } from "./render.js";
 import type { State } from "./receipt.js";
-import { UNDETAILED, type PeriodStats, type Stats, type Sum } from "./stats.js";
+import { UNDETAILED, type Period, type PeriodStats, type Stats, type Sum } from "./stats.js";
 import { STRINGS as s } from "./strings.js";
 import { clean } from "./text.js";
 
@@ -64,9 +64,6 @@ function breakdown(heading: string, entries: [string, Sum][], total: number): st
   ]);
 }
 
-/** A provider's own name; an unknown one (from a newer backup) shows as stored. */
-const appName = (id: string) => (id === claudeAdapter.id ? claudeAdapter.name : id);
-
 const merge = (into: Record<string, Sum>, from: Record<string, Sum>) => {
   for (const [name, v] of Object.entries(from)) {
     const sum = (into[name] ??= { tokens: 0, costUsd: 0 });
@@ -77,7 +74,7 @@ const merge = (into: Record<string, Sum>, from: Record<string, Sum>) => {
   }
 };
 
-export function renderStats(stats: Stats, limit: number): string {
+export function renderStats(stats: Stats, limit: number, period: Period = "day"): string {
   if (!stats.periods.length) return s.nothingStored;
   const shown = stats.periods.slice(0, limit);
   const models: Record<string, Sum> = {};
@@ -125,7 +122,7 @@ export function renderStats(stats: Stats, limit: number): string {
       tokenText(p),
       costText(p, money(parts[i]!, p.costUsd)),
     ]),
-    ...(floating ? [[s.acrossPeriods, "", "—", money(parts.at(-1)!, floating)]] : []),
+    ...(floating ? [[s.acrossPeriods(period), "", "—", money(parts.at(-1)!, floating)]] : []),
     [
       s.total,
       "",

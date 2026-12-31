@@ -295,7 +295,7 @@ test("a fork or resume whose source log is gone says calls may be counted again"
     receiptOf({ "s1.jsonl": derived(via) }).warnings.some((w) => w.kind === "missingSource");
   for (const via of ["fork", "resume"]) assert.ok(warns(via), via);
   for (const via of ["compact", "subprocess", "launch"]) assert.ok(!warns(via), via);
-  assert.match(renderReceipt(receiptOf({ "s1.jsonl": derived("fork") })), /may be counted again/);
+  assert.match(renderReceipt(receiptOf({ "s1.jsonl": derived("fork") })), /may be counted in both receipts/);
 });
 
 test("a model id that is an object property name has no price and does not throw", () => {
@@ -318,8 +318,8 @@ test("Claude Code's figure is dropped when usage grows after it was written", ()
 test("a fee without tokens is shown, so the lines add up to the total", () => {
   const r = receiptOf({ "s1.jsonl": [human(0), assistant(1, "a", { searches: 3 })] });
   const out = renderReceipt(r);
-  assert.match(out, /TOTAL ≈ \$0\.03/);
-  assert.match(out, /First request\s+\$0\.03\s+100%/);
+  assert.match(out, /Estimated total \(USD\) ≈ \$0\.03/);
+  assert.match(out, /First message\s+\$0\.03\s+100%/);
 });
 
 test("a dated price change applies from its first day, in UTC", () => {
@@ -367,7 +367,7 @@ test("a source log that cannot be read in full is named", () => {
   assert.ok(warnsSource(receiptOf(cut, "s2")));
   const cutSubagent = { "s1.jsonl": source, "s1/subagents/agent-x.jsonl": ['{"type":'], "s2.jsonl": fork };
   assert.ok(warnsSource(receiptOf(cutSubagent, "s2")));
-  assert.match(renderReceipt(receiptOf(cut, "s2")), /missing or could not be read in full/);
+  assert.match(renderReceipt(receiptOf(cut, "s2")), /full log of the earlier session could not be read/);
 });
 
 test("a source that cannot be opened gives a receipt with the warning", () => {

@@ -1,3 +1,4 @@
+import { APP_NAMES } from "../apps.js";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
@@ -498,7 +499,7 @@ function readSession(ref: SessionRef, root: string, limits: Limits = LIMITS): Se
 
 export const claudeAdapter: ProviderAdapter = {
   id: "claude-code",
-  name: "Claude Code",
+  name: APP_NAMES["claude-code"],
   defaultRoot: () => process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude"),
   listSessions,
   readSession,

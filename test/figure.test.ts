@@ -28,9 +28,9 @@ test("a current figure above ours is the total, and the gap has its own line", (
   near(r.lines.first.costUsd, 4);
   assert.equal(r.totals.tokens, 1_000_000);
   const out = renderReceipt(r);
-  assert.match(out, /TOTAL ≈ \$5\.00/);
-  assert.match(out, /Not detailed in the log\s+\$1\.00\s+20%/);
-  assert.match(out, /The total is Claude Code's own cost figure/);
+  assert.match(out, /Estimated total \(USD\) ≈ \$5\.00/);
+  assert.match(out, /Cost without a breakdown\s+\$1\.00\s+20%/);
+  assert.match(out, /Claude Code reported this cost estimate/);
 });
 
 test("shown lines still add up to the shown total with a gap line", () => {
@@ -45,7 +45,7 @@ test("a figure equal to ours is the total without a gap line", () => {
   const r = receiptOf({ "s1.jsonl": [...body, figure(4.001)] });
   assert.equal(r.totalFrom, "provider");
   assert.ok(!("gap" in r));
-  assert.doesNotMatch(renderReceipt(r), /Not detailed/);
+  assert.doesNotMatch(renderReceipt(r), /without a breakdown/);
 });
 
 test("a lower figure is shown beside our total, never as a negative line", () => {
@@ -54,16 +54,16 @@ test("a lower figure is shown beside our total, never as a negative line", () =>
   near(r.totals.costUsd, 4);
   assert.ok(!("gap" in r));
   const out = renderReceipt(r);
-  assert.match(out, /TOTAL ≈ \$4\.00/);
+  assert.match(out, /Estimated total \(USD\) ≈ \$4\.00/);
   assert.match(out, /record says \$3\.00/);
-  assert.match(out, /The total is calculated from the session log/);
+  assert.match(out, /This estimate uses the session log and standard API prices/);
 });
 
 test("a missing figure leaves our total", () => {
   const r = receiptOf({ "s1.jsonl": body });
   assert.equal(r.totalFrom, "log");
   assert.ok(!("gap" in r));
-  assert.doesNotMatch(renderReceipt(r), /record says|Not detailed/);
+  assert.doesNotMatch(renderReceipt(r), /record says|without a breakdown/);
 });
 
 test("when our cost cannot be read the figure is the total and the gap is unknown", () => {
@@ -72,7 +72,7 @@ test("when our cost cannot be read the figure is the total and the gap is unknow
   });
   near(r.totals.costUsd, 2);
   assert.equal(r.gap, null);
-  assert.match(renderReceipt(r), /Not detailed in the log\s+Could not read/);
+  assert.match(renderReceipt(r), /Cost without a breakdown\s+Could not read/);
 });
 
 test("cost per model: only with more than one, subagent calls under their own, adding up with the gap", () => {
@@ -92,7 +92,7 @@ test("cost per model: only with more than one, subagent calls under their own, a
   near(two.modelCosts[1]!.costUsd, 2.333333);
   near(two.modelCosts[0]!.costUsd! + two.modelCosts[1]!.costUsd! + two.gap!, 9);
   const out = renderReceipt(two);
-  const gap = Math.round(Number(/Not detailed in the log\s+\$([\d.]+)/.exec(out)![1]) * 100);
+  const gap = Math.round(Number(/Cost without a breakdown\s+\$([\d.]+)/.exec(out)![1]) * 100);
   const rows = [...out.split("Cost per model")[1]!.matchAll(/Claude [^\n]*?\$([\d.]+)/g)].map((m) => Math.round(Number(m[1]) * 100));
   assert.equal(rows.length, 2);
   assert.equal(rows[0]! + rows[1]! + gap, 900);

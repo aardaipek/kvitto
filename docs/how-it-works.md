@@ -19,9 +19,9 @@ not saved, the receipt says the copied calls may be counted again.
 
 | Line | What is in it |
 | --- | --- |
-| First request | New input, cache writes, output and web search fees of the calls for message 1 |
+| First message | New input, cache writes, output and web search fees of the calls for message 1 |
 | N later messages | The same, for every later message |
-| Re-reading what was already sent | Cache reads of all calls: instructions, tool definitions and earlier messages |
+| Re-reading earlier text | Cache reads of all calls: instructions, tool definitions and earlier messages |
 
 **Messages.** A message is something you sent that received at least one model call. Task notifications, messages from
 other agents, hook text and command output are not messages. The prompt that opens a session counts as message 1 even
@@ -65,11 +65,13 @@ own row; it is not spread over models.
 **Unreadable is not zero.** If a model has no price, or a call has no token counts, the receipt says "Could not read".
 So do statistics when no cost is known; "at least" means some of it is known. A session with a known total and a call
 without a price can span several days, weeks or months: each of those periods is then "at least", and what the total has
-beyond the priced calls is on its own row, "Not assigned to one period". When only some of its periods are shown, the
+beyond the priced calls is on its own row, "Included in the total without a daily breakdown" (weekly, monthly or yearly
+in those tables). When only some of its periods are shown, the
 grand total is "at least" too.
 A session that was not read whole (a damaged line or file, or a limit) has a total that is "at least", unless it is
 Claude Code's own figure. Statistics mark its periods and its app the same way, but not the model and line rows,
-because nothing says where the missing part belongs.
+because nothing says where the missing part belongs. Such a receipt shows no shares, and when its known part rounds to
+$0.00 it says "Could not read".
 Cache writes count as read only when the log gives their total, or both the 5 minute and the 1 hour figure.
 Lines that cannot be parsed are reported.
 
@@ -141,6 +143,23 @@ a backup made by this app with the same schema that passes an integrity check. I
 
 With `KVITTO_HOME`, `config.json` in that folder names the project. The volume is `<project>-data`, the image
 `<project>:local`, and the folder to remove is `KVITTO_HOME`. Run `kvitto uninstall` with the same `KVITTO_HOME` first.
+
+## The browser
+
+`open` collects new sessions, asks the app for a code with the key, and gives the default browser the address
+`http://127.0.0.1:<port>/open?code=…`. The app accepts the code once, within 60 seconds, answers with a session cookie
+(`HttpOnly`, `SameSite=Strict`, 12 hours) and redirects to `/`, so the code does not stay in the address bar. Codes and
+sessions are kept in memory, as hashes: they are not in the database or in backups, and restarting the app ends every
+session. Run `open` again then.
+
+- Only the app's own address is accepted as `Host`, and as `Origin` when there is one. No CORS permission is given.
+- The page's own files hold no data and need no cookie.
+- With the cookie, a page can read the status, the list, one receipt, statistics and settings, and change the settings.
+  A read without an `Origin` needs `Sec-Fetch-Site: same-origin`, which browsers send. A write needs the `Origin`.
+- Adding data, `backup` and `restore` need the key, which the browser never gets.
+- `Content-Security-Policy: default-src 'self'; frame-ancestors 'none'; base-uri 'none'`.
+
+The text `share` prints is made by `src/share.ts`, which the page can load as it is.
 
 ## Adding a provider
 

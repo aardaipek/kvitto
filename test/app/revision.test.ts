@@ -287,14 +287,14 @@ test("a session that was not read whole is a minimum everywhere but per model an
   store.put(payload({ "s1.jsonl": [human(0), assistant(1, "a", { fresh: 1_000_000 }), "{"] }));
   const [session] = store.all();
   assert.equal(made(session!).partial, true);
-  assert.match(renderReceipt(made(session!)), /TOTAL at least \$4\.00/);
+  assert.match(renderReceipt(made(session!)), /Estimated total \(USD\) at least \$4\.00/);
   const [month] = computeStats(store.all(), "month", "UTC").periods;
   for (const sum of [month!, month!.providers["claude-code"]!])
     assert.deepEqual([!!sum.known, !!sum.unknown], [true, true]);
   assert.deepEqual([month!.unreadableCost, month!.unreadableTotal], [1, 1]);
   assert.equal(month!.models["Claude Opus 5.6"]!.unknown, undefined);
   assert.equal(month!.lines.first.unknown, undefined);
-  assert.match(renderStats(computeStats(store.all(), "month", "UTC"), 10), /TOTAL .*at least \$4\.00/);
+  assert.match(renderStats(computeStats(store.all(), "month", "UTC"), 10), /Estimated total \(USD\) .*at least \$4\.00/);
   assert.match(renderStats(computeStats(store.all(), "month", "UTC"), 10), /Claude Code .*at least \$4\.00/);
   const listed = await listRows(store);
   assert.deepEqual([listed[0]!.known, listed[0]!.unknown], [true, true]);

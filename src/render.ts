@@ -22,7 +22,7 @@ export const money = (cents: number, usd: number) =>
 export const atLeast = (shown: string) =>
   shown === money(0, 0) || shown === money(0, 1) ? s.unreadable : s.atLeast(shown);
 
-function warningText(w: Warning): string {
+export function warningText(w: Warning): string {
   switch (w.kind) {
     case "unreadableLines":
     case "unreadableFiles":
@@ -57,66 +57,102 @@ export function columns(table: string[][]): string[] {
   return table.map((r) => r.map((v, c) => (c ? v.padStart(width[c]!) : v.padEnd(width[c]!))).join("  "));
 }
 
-function totalSource(receipt: Receipt): string {
+/** Where the total comes from. null: there is no total to speak of. */
+export function sourceText(receipt: Receipt): string | null {
+  if (totalText(receipt) === s.unreadable) return null;
   if (receipt.totalFrom === "provider") return s.totalFromProvider;
   if (receipt.totalFrom === "log") return s.totalFromLog;
   return s.totalFromRecord(money(Math.round(receipt.gap! * 100), receipt.gap!));
 }
 
-export function renderReceipt(receipt: Receipt): string {
+/** "≈ $1.00", "at least $1.00" when the session was not read whole, or "Could not read". */
+export function totalText(receipt: Receipt): string {
+  const total = receipt.totals.costUsd;
+  if (total === null) return s.unreadable;
+  const shown = money(Math.round(total * 100), total);
+  return receipt.partial ? atLeast(shown) : `≈ ${shown}`;
+}
+
+export interface Row {
+  key: "first" | "later" | "reread" | "gap";
+  label: string;
+  line: Line;
+  /** The cents to show. Absent: this line's own, rounded. */
+  cents: number | undefined;
+  /** "65%", "<1%", or null when the total or a line is not known in full. */
+  share: string | null;
+  /** Nothing was used and nothing was paid. */
+  empty: boolean;
+}
+
+/** The lines and model rows of a receipt, rounded so that what is shown adds up. */
+export function figures(receipt: Receipt) {
   const { lines, totals, messages } = receipt;
 
-  const rows: { label: string; line: Line }[] = [
-    { label: s.first, line: lines.first },
-    ...(messages > 1 ? [{ label: s.later(messages - 1), line: lines.later }] : []),
-    { label: s.reread, line: lines.reread },
-    ...(receipt.gap === undefined ? [] : [{ label: s.gap, line: { tokens: null, costUsd: receipt.gap } }]),
+  const found: Pick<Row, "key" | "label" | "line">[] = [
+    { key: "first", label: s.first, line: lines.first },
+    ...(messages > 1 ? [{ key: "later" as const, label: s.later(messages - 1), line: lines.later }] : []),
+    { key: "reread", label: s.reread, line: lines.reread },
+    ...(receipt.gap === undefined ? [] : [{ key: "gap" as const, label: s.gap, line: { tokens: null, costUsd: receipt.gap } }]),
   ];
 
   // Shown line costs add up to the shown total, and shown shares add up to 100.
-  const known = rows.map((r) => r.line.costUsd);
+  const known = found.map((r) => r.line.costUsd);
   const total = totals.costUsd;
   let cents: number[] | null = null;
   let shares: number[] | null = null;
   if (total !== null && known.every((v) => v !== null)) {
     cents = apportion((known as number[]).map((v) => v * 100), Math.round(total * 100));
     const sum = (known as number[]).reduce((a, b) => a + b, 0);
-    if (sum > 0) shares = apportion((known as number[]).map((v) => (v / sum) * 100), 100);
+    // A minimum has no shares: what is missing belongs to some line.
+    if (sum > 0 && !receipt.partial) shares = apportion((known as number[]).map((v) => (v / sum) * 100), 100);
   }
 
-  const table = rows.map(({ label, line }, i) => {
+  const rows: Row[] = found.map((row, i) => ({
+    ...row,
+    cents: cents?.[i],
+    share: shares ? (shares[i] === 0 ? `<${s.percent("1")}` : s.percent(String(shares[i]))) : null,
     // A fee can come without tokens (web searches), so only a line that cost nothing is left empty.
-    if (line.tokens === 0 && line.costUsd === 0) return [label, "—", "—"];
-    const share = shares ? (shares[i] === 0 ? `<${s.percent("1")}` : s.percent(String(shares[i]))) : "—";
-    return [label, cost(line.costUsd, cents?.[i]), share];
-  });
-  table.unshift([s.question, s.cost, s.share]);
+    empty: row.line.tokens === 0 && row.line.costUsd === 0,
+  }));
 
   // Model rows and the line for what the log does not detail add up to the shown total.
   const perModel = receipt.modelCosts.map((m) => m.costUsd);
   let modelCents: number[] | null = null;
-  if (total !== null && receipt.gap !== null && perModel.every((v) => v !== null)) {
-    const gapCents = receipt.gap === undefined ? 0 : cents ? cents.at(-1)! : Math.round(receipt.gap * 100);
-    modelCents = apportion((perModel as number[]).map((v) => v * 100), Math.round(total * 100) - gapCents);
-  }
+  const gapCents =
+    receipt.gap === undefined || receipt.gap === null ? undefined : cents ? cents.at(-1)! : Math.round(receipt.gap * 100);
+  if (total !== null && receipt.gap !== null && perModel.every((v) => v !== null))
+    modelCents = apportion((perModel as number[]).map((v) => v * 100), Math.round(total * 100) - (gapCents ?? 0));
+
+  return { rows, modelCents, gapCents };
+}
+
+export function renderReceipt(receipt: Receipt): string {
+  const { totals, messages } = receipt;
+  const { rows, modelCents } = figures(receipt);
+
+  const table = rows.map(({ label, line, cents, share, empty }) =>
+    empty ? [label, "—", "—"] : [label, cost(line.costUsd, cents), share ?? "—"],
+  );
+  table.unshift([s.question, s.cost, s.share]);
+
   const models = receipt.modelCosts.length
     ? columns([[s.perModel, s.cost], ...receipt.modelCosts.map((m, i) => [m.model, cost(m.costUsd, modelCents?.[i])])])
     : [];
 
-  const shown = total === null ? s.unreadable : money(Math.round(total * 100), total);
-  const totalCost = total === null ? shown : receipt.partial ? atLeast(shown) : `≈ ${shown}`;
   const totalTokens = totals.tokens === null ? s.unreadable : s.integer(totals.tokens);
+  const source = sourceText(receipt);
 
   return [
     `${(receipt.title && clean(receipt.title)) || s.untitled} · ${s.states[receipt.state]}`,
-    `${s.total} ${totalCost} · ${s.tokens(totalTokens)}`,
+    `${s.total} ${totalText(receipt)} · ${s.tokens(totalTokens)}`,
     "",
     ...columns(table),
     "",
     ...(models.length ? [...models, ""] : []),
     ...(messages ? [`${receipt.models.join(", ")} · ${s.messages(messages)}`] : []),
     s.workTime(receipt.durationMs === null ? s.unreadable : duration(receipt.durationMs)),
-    ...(total === null ? [] : [totalSource(receipt)]),
+    ...(source === null ? [] : [source]),
     s.priceNote,
     ...receipt.warnings.map((w) => `! ${warningText(w)}`),
   ].join("\n");

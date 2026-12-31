@@ -41,7 +41,7 @@ test("with the app unreachable, show prints the receipt and says it was not save
   const run = await offline();
   const shown = run("show");
   assert.equal(shown.status, 0);
-  assert.match(shown.stdout, /First request/);
+  assert.match(shown.stdout, /First message/);
   assert.match(shown.stdout, /Could not reach Docker: this receipt was not saved; settings: defaults\./);
 });
 
@@ -50,7 +50,7 @@ test("offline, the last synced settings apply and are named; an option wins over
   // The copy of an install that still had a language.
   const shown = run("show");
   assert.equal(shown.status, 0);
-  assert.match(shown.stdout, /First request/);
+  assert.match(shown.stdout, /First message/);
   assert.match(shown.stdout, /not saved; settings: local copy of 2026-12-30\./);
 });
 

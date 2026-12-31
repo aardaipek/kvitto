@@ -1,0 +1,140 @@
+// What leaves the computer as pasted text: the field list, its order, and what it must never hold.
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, readdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { claudeAdapter } from "../src/providers/claude.js";
+import { buildReceipt } from "../src/receipt.js";
+import { renderReceipt } from "../src/render.js";
+import { shareFields, shareText, type ReceiptView } from "../src/share.js";
+import { assistant, human, makeRoot, type Line } from "./helpers.js";
+
+const view = (files: Record<string, Line[]>, complete?: boolean): ReceiptView => {
+  const root = makeRoot(files);
+  const session = claudeAdapter.readSession(claudeAdapter.listSessions(root)[0]!, root);
+  return {
+    ...buildReceipt({ ...session, complete }, { now: new Date("2026-03-01"), idleHours: 24 }),
+    provider: "claude-code",
+    app: "Claude Code",
+    lastActivityMs: session.lastActivityMs,
+  };
+};
+const SECRET = "Zebra-launch-plan";
+const titled = [
+  { type: "custom-title", customTitle: SECRET },
+  human(0, SECRET),
+  assistant(1, "a", { fresh: 1_000_000, read: 1_000_000 }),
+  human(2),
+  assistant(3, "b", { fresh: 500_000 }),
+];
+
+test("the shared text holds the fields in order, and a hidden title nowhere", () => {
+  const receipt = view({ "s1.jsonl": titled });
+  const hidden = shareText(receipt, { hideTitle: true, timeZone: "UTC" });
+  assert.equal(
+    hidden,
+    [
+      "Estimated total (USD): ≈ $6.20",
+      "2,500,000 tokens",
+      "Claude Code session",
+      "Status: completed",
+      "",
+      "First message: $4.00 (65%)",
+      "1 later message: $2.00 (32%)",
+      "Re-reading earlier text: $0.20 (3%)",
+      "",
+      "Model: Claude Opus 5.6",
+      "Messages: 2",
+      "Working time: 2 min",
+      "App: Claude Code",
+      "Last activity: January 1, 2026",
+      "",
+      "This estimate uses the session log and standard API prices. Your actual charges may differ. Your subscription may cover this usage.",
+    ].join("\n"),
+  );
+  assert.doesNotMatch(JSON.stringify(shareFields(receipt, { hideTitle: true })), new RegExp(SECRET));
+  assert.equal(shareText(receipt, { hideTitle: false }).split("\n")[2], SECRET);
+  // Neither the id nor a time of day.
+  assert.doesNotMatch(hidden, /s1|\d:\d\d/);
+});
+
+test("without a title: the app when hidden, Untitled session when not", () => {
+  const receipt = { ...view({ "s1.jsonl": titled }), title: null };
+  assert.equal(shareText(receipt, { hideTitle: true }).split("\n")[2], "Claude Code session");
+  assert.equal(shareText(receipt, { hideTitle: false }).split("\n")[2], "Untitled session");
+});
+
+test("a session that was not read whole: a minimum, and no shares anywhere", () => {
+  const receipt = view({ "s1.jsonl": [...titled, "{"] }, false);
+  const text = shareText(receipt, { hideTitle: true });
+  assert.match(text, /^Estimated total \(USD\): at least \$6\.20$/m);
+  assert.doesNotMatch(text, /%/);
+  assert.match(text, /This estimate uses the session log/);
+  const terminal = renderReceipt(receipt);
+  assert.match(terminal, /Estimated total \(USD\) at least \$6\.20/);
+  assert.match(terminal, /First message\s+\$4\.00\s+—$/m);
+  assert.doesNotMatch(terminal, /%/);
+});
+
+test("a minimum that would show as nothing is Could not read, with no source sentence", () => {
+  for (const usage of [{ out: 100 }, {}]) {
+    const receipt = view({ "s1.jsonl": [human(0), assistant(1, "a", usage), "{"] }, false);
+    const text = shareText(receipt, { hideTitle: true });
+    assert.match(text, /^Estimated total \(USD\): Could not read$/m);
+    assert.doesNotMatch(text, /at least|This estimate|Claude Code reported/);
+    assert.match(renderReceipt(receipt), /Estimated total \(USD\) Could not read/);
+    assert.doesNotMatch(renderReceipt(receipt), /at least|This estimate/);
+  }
+});
+
+test("unknown amounts say so, and more models and the amount without a breakdown are listed", () => {
+  const text = shareText(
+    view({
+      "s1.jsonl": [
+        human(0),
+        assistant(1, "a", { fresh: 1_000_000 }),
+        assistant(2, "b", { fresh: 5 }, { model: "claude-future-9" }),
+        { type: "cost-state", totalCostUSD: 10 },
+      ],
+    }),
+    { hideTitle: true },
+  );
+  assert.match(text, /^Estimated total \(USD\): ≈ \$10\.00$/m);
+  assert.match(text, /^Claude Opus 5\.6: \$4\.00\nclaude-future-9: Could not read\nCost without a breakdown: Could not read\nMessages: 1$/m);
+  assert.match(text, /^Claude Code reported this cost estimate\./m);
+  assert.match(text, /^No price is known for claude-future-9\.$/m);
+});
+
+const cli = fileURLToPath(new URL("../src/cli.js", import.meta.url));
+
+test("share in the terminal hides the title by default and keeps its notes out of the text", () => {
+  const root = makeRoot({ "s1.jsonl": titled });
+  const home = mkdtempSync(join(tmpdir(), "kvitto-home-"));
+  const run = (...args: string[]) =>
+    spawnSync(process.execPath, [cli, ...args], {
+      env: { ...process.env, CLAUDE_CONFIG_DIR: root, KVITTO_HOME: home },
+      encoding: "utf8",
+    });
+  const shared = run("share", "s1");
+  assert.equal(shared.status, 0, shared.stderr);
+  assert.match(shared.stdout, /^Estimated total \(USD\): ≈ \$6\.20\n/);
+  assert.doesNotMatch(shared.stdout + shared.stderr, new RegExp(SECRET));
+  assert.doesNotMatch(shared.stdout, /not saved/);
+  assert.match(shared.stderr, /^! The app is not installed: this receipt was not saved/);
+  assert.match(run("show", "s1").stdout, new RegExp(SECRET));
+  assert.equal(run("share", "zzz").status, 1);
+  assert.match(run("open").stderr, /not installed/);
+});
+
+test("the modules the page loads import only each other", () => {
+  const dir = fileURLToPath(new URL("../src/", import.meta.url));
+  const shared = ["apps", "render", "share", "strings", "text"];
+  assert.ok(readdirSync(dir).includes("share.js"));
+  for (const name of shared) {
+    for (const [, from] of readFileSync(join(dir, `${name}.js`), "utf8").matchAll(/^(?:import|export)[^;]*?from\s+"([^"]+)"/gm))
+      assert.ok(shared.some((other) => from === `./${other}.js`), `${name} imports ${from}`);
+  }
+});

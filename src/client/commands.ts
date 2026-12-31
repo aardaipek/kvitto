@@ -4,14 +4,17 @@ import { read, scan, send, worthKeeping, type Reading } from "../collector/colle
 import type { Receipted } from "../contract.js";
 import { PRODUCT_NAME } from "../product.js";
 import { claudeAdapter as adapter } from "../providers/claude.js";
+import { appName } from "../apps.js";
 import { buildReceipt } from "../receipt.js";
 import { renderReceipt } from "../render.js";
 import { renderList, renderStats, type ListRow } from "../report.js";
 import { DEFAULTS, parseSetting, SETTING_NAMES, settingText, type Settings } from "../settings.js";
 import { PERIODS, type Period, type Stats } from "../stats.js";
+import { shareText, type ReceiptView } from "../share.js";
 import { STRINGS as s } from "../strings.js";
 import type { SessionRef } from "../types.js";
 import { Api, ApiError, Outdated, Unreachable } from "./api.js";
+import { openBrowser } from "./browser.js";
 import { Failure } from "./failure.js";
 import { loadConfig, saveSettingsCopy, settingsCopy } from "./home.js";
 
@@ -88,7 +91,7 @@ export async function stats(args: string[], flags: Flags): Promise<number> {
   await syncSettings(api);
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const result = await api.json<Stats>("GET", `/v1/stats?${new URLSearchParams({ period, tz })}`);
-  console.log(renderStats(result, flags.all ? Infinity : SHOWN[period]));
+  console.log(renderStats(result, flags.all ? Infinity : SHOWN[period], period));
   return 0;
 }
 
@@ -176,7 +179,14 @@ async function saveSources(api: Api, root: string, refs: SessionRef[], from: Rec
   }
 }
 
-export async function show(wanted: string | undefined, flags: Flags): Promise<number> {
+/**
+ * The receipt of one session as `show` and `share` print it: from the app when it can be reached, which saves the
+ * session first, else from the log. `notes` say what the person should know about it.
+ */
+async function receiptOf(
+  wanted: string | undefined,
+  flags: Flags,
+): Promise<{ view: ReceiptView; settings: Settings; notes: string[] }> {
   const installed = loadConfig();
   const copy = settingsCopy();
   let api: Api | null = null;
@@ -201,7 +211,7 @@ export async function show(wanted: string | undefined, flags: Flags): Promise<nu
   const root = adapter.defaultRoot();
   const notes: string[] = [];
   const stored = (provider: string, id: string) =>
-    api!.json<Receipted>("GET", `/v1/receipt?${new URLSearchParams({ provider, id })}`).catch((error) => {
+    api!.json<ReceiptView>("GET", `/v1/receipt?${new URLSearchParams({ provider, id, idle: String(idleHours) })}`).catch((error) => {
       if (error instanceof ApiError && error.status === 404) return null;
       throw error;
     });
@@ -223,7 +233,7 @@ export async function show(wanted: string | undefined, flags: Flags): Promise<nu
     else if (named) gone = found.find((f) => f.sessionId === named.id);
   }
 
-  let session: Receipted | null = picked?.reading.payload ?? null;
+  let saved: ReceiptView | null = null;
   if (picked && api) {
     const { payload, stable } = picked.reading;
     if (!stable) notes.push(s.stillWriting);
@@ -231,18 +241,60 @@ export async function show(wanted: string | undefined, flags: Flags): Promise<nu
       await saveSources(api, root, refs, payload);
       const worth = worthKeeping(payload) || (await stored(payload.provider, payload.sessionId)) !== null;
       const outcome = worth ? await send(api, payload) : null;
-      const saved = await stored(payload.provider, payload.sessionId);
-      if (saved) session = saved;
+      saved = await stored(payload.provider, payload.sessionId);
       if (outcome === "rejected-older") notes.push(s.keptStored);
     }
   } else if (gone) {
-    session = await stored(gone.provider, gone.sessionId);
+    saved = await stored(gone.provider, gone.sessionId);
     notes.push(s.logGone);
   }
-  if (!session) throw new Failure(wanted === undefined ? s.noLogs(root) : s.noSession(wanted));
+  const unsaved = picked?.reading.payload;
+  const view =
+    saved ??
+    (unsaved && {
+      ...buildReceipt(unsaved, { now: new Date(), idleHours }),
+      provider: unsaved.provider,
+      app: appName(unsaved.provider),
+      lastActivityMs: unsaved.lastActivityMs,
+    });
+  if (!view) throw new Failure(wanted === undefined ? s.noLogs(root) : s.noSession(wanted));
 
   if (notSaved) notes.push(notSaved(copy ? s.settingsFrom(copy.savedAt.slice(0, 10)) : s.settingsDefault));
-  console.log(renderReceipt(buildReceipt(session, { now: new Date(), idleHours })));
+  return { view, settings, notes };
+}
+
+export async function show(wanted: string | undefined, flags: Flags): Promise<number> {
+  const { view, notes } = await receiptOf(wanted, flags);
+  console.log(renderReceipt(view));
   for (const note of notes) console.log(`! ${note}`);
+  return 0;
+}
+
+export async function share(wanted: string | undefined, flags: Flags): Promise<number> {
+  const { view, settings, notes } = await receiptOf(wanted, flags);
+  console.log(shareText(view, { hideTitle: settings.hideOnShare }));
+  // Not part of what is pasted.
+  for (const note of notes) console.error(`! ${note}`);
+  return 0;
+}
+
+/** Collects what is on this computer, then opens the dashboard with a code that works once. */
+export async function open(): Promise<number> {
+  const api = await connect();
+  await syncSettings(api);
+  if (process.platform !== "darwin" && process.platform !== "linux" && !process.env.KVITTO_BROWSER)
+    throw new Failure(s.openUnsupported);
+  const root = adapter.defaultRoot();
+  try {
+    if (adapter.listSessions(root).length) await scan(api, adapter, root);
+  } catch (error) {
+    // What is already saved is still worth showing.
+    if (error instanceof Unreachable) throw error;
+  }
+  const { code } = await api.json<{ code: string }>("POST", "/v1/open-code", {});
+  const address = `http://127.0.0.1:${loadConfig()!.port}`;
+  // The address with the code is never printed: a terminal keeps what it shows.
+  if (!(await openBrowser(`${address}/open?code=${code}`))) throw new Failure(s.browserFailed);
+  console.log(s.opened(address));
   return 0;
 }

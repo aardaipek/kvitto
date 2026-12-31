@@ -197,7 +197,7 @@ function checkStats(all: StoredReceipt[], seed: number) {
     assert.ok(Math.abs(sum - known) < 1e-6, `story ${seed}: ${period} periods add up to ${sum}, receipts to ${known}`);
     const out = renderStats(stats, 1000);
     assert.doesNotMatch(out, /\$0\.00/, `story ${seed}: ${period}\n${out}`);
-    const total = out.split("\n").find((line) => line.startsWith("TOTAL"));
+    const total = out.split("\n").find((line) => line.startsWith("Estimated total (USD)"));
     if (total && unknown) assert.match(total, /at least|Could not read/, `story ${seed}: ${period}\n${out}`);
     for (const p of stats.periods) {
       const keys = (session: StoredReceipt, calls: StoredReceipt["calls"]) =>

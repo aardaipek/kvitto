@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { parseArgs } from "node:util";
 import { ApiError, Outdated, Unreachable } from "./client/api.js";
-import { backup, config, list, restore, scanCommand, show, stats, type Flags } from "./client/commands.js";
+import { backup, config, list, open, restore, scanCommand, share, show, stats, type Flags } from "./client/commands.js";
 import { Failure } from "./client/failure.js";
 import { hookState, startCollector } from "./client/hook.js";
 import { doctor, install, uninstall } from "./client/lifecycle.js";
@@ -12,6 +12,8 @@ import { STRINGS as s } from "./strings.js";
 /** How many words may follow each command. */
 const ARGUMENTS: Record<string, [number, number]> = {
   show: [0, 1],
+  share: [0, 1],
+  open: [0, 0],
   scan: [0, 0],
   list: [0, 0],
   stats: [0, 1],
@@ -44,6 +46,10 @@ async function run(command: string, args: string[], flags: Flags, port: number |
   switch (command) {
     case "show":
       return show(args[0], flags);
+    case "share":
+      return share(args[0], flags);
+    case "open":
+      return open();
     case "scan":
       return scanCommand();
     case "list":
@@ -88,7 +94,7 @@ async function main(argv: string[]): Promise<number> {
     const flags: Flags = { idleHours, all: !!values.all };
     const status = await run(command, args, flags, port);
     // With the hook added, reading also picks up what was missed while Docker was closed.
-    if (["show", "list", "stats"].includes(command) && hookState() === "added") startCollector();
+    if (["show", "share", "list", "stats"].includes(command) && hookState() === "added") startCollector();
     return status;
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
