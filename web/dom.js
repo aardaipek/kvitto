@@ -30,6 +30,16 @@ export const circle = (d) =>
     "stroke-dasharray": d.dash?.join(" "),
   });
 
+/**
+ * Dots that shrink with their place by the same factor in every row or column: `full` is the width of a full one, so
+ * a short row is not left larger than a long one.
+ */
+export function scaled(drawing, full) {
+  const el = dots(drawing);
+  el.style.width = `calc(min(100%, ${full}px) * ${drawing.width / full})`;
+  return el;
+}
+
 /** A drawing of dots. It says nothing to a screen reader: the amount beside it does. */
 export const dots = ({ width, height, dots: list }, ...extra) =>
   svg(

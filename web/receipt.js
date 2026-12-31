@@ -1,9 +1,9 @@
 // One receipt: on the page, in the share window and, through `receiptModel`, in the image. What it says comes from
 // shareFields; how many dots it draws from figures. Both are the terminal's own.
 import { brand } from "./brand.js";
-import { dots, h } from "./dom.js";
+import { h, scaled } from "./dom.js";
 import { dotCents } from "/lib/board.js";
-import { coin, layout, lineCount, pile } from "/lib/dots.js";
+import { coin, layout, lineCount, pile, PILE } from "/lib/dots.js";
 import { figures } from "/lib/render.js";
 import { shareFields } from "/lib/share.js";
 import { STRINGS as s } from "/lib/strings.js";
@@ -62,13 +62,13 @@ export const piles = (items, total) => [
       h(
         "li",
         {},
-        dots(pileDots(item, total)),
+        scaled(pileDots(item, total), PILE.width),
         h(
           "span",
           { class: "tx" },
           h("span", { class: item.unknown ? "n words" : "n" }, item.value, item.note && h("small", {}, item.note)),
           item.label,
-          item.sub && h("small", { class: "sub2" }, item.sub),
+          item.sub && h("small", {}, item.sub),
         ),
       ),
     ),

@@ -421,10 +421,6 @@ summary {
   margin-left: 8px;
   font-weight: 400;
 }
-.piles .sub2 {
-  margin: 0;
-  display: block;
-}
 .facts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
@@ -597,6 +593,9 @@ summary {
 }
 .board .keys {
   margin-top: 14px;
+}
+.board .hd .keys {
+  margin: 0;
 }
 .board .plotkey {
   margin: 4px 0 0;

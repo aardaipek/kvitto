@@ -185,6 +185,8 @@ export function columnsOf(period: Period, on: string): { key: string; start: str
 
 export interface Column {
   start: string;
+  /** The first day after it. */
+  end: string;
   board: Board;
   /** No records: before the tool was used, or after the last collection. */
   none: boolean;
@@ -201,6 +203,7 @@ export const firstDay = (byDay: Stats): string | null =>
 export function columns(period: Period, on: string, fine: Stats, known: { first: string | null; collected: string | null; today: string }): Column[] {
   return columnsOf(period, on).map(({ key, start, end }) => ({
     start,
+    end,
     board: board(rowOf(fine, key)),
     none: (known.first !== null && end <= known.first) || (known.collected !== null && start > known.collected),
     future: start > known.today,

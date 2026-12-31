@@ -142,3 +142,10 @@ test("the peak says highest only when every column is whole", () => {
   const only = columns("week", "2026-12-30", { periods: [partly], across: [] }, known);
   assert.equal(peak(only, (c) => c.start)!.text, "2026-12-29: Could not read");
 });
+
+test("columns carry their end, so a period can tell that records start within it", () => {
+  const made = columns("year", "2026-12-30", { periods: [], across: [] }, { first: "2026-09-22", collected: "2026-12-31", today: "2026-12-30" });
+  assert.deepEqual([made[0]!.start, made[0]!.end, made[11]!.end], ["2026-01-01", "2026-02-01", "2027-01-01"]);
+  // What the page asks before it says "Records start on …".
+  assert.ok(made.some((c) => c.end <= "2026-09-22"));
+});

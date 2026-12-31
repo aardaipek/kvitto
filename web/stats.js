@@ -1,5 +1,5 @@
 // Statistics: one period, its columns, and where the money went.
-import { dots, h } from "./dom.js";
+import { dots, h, scaled } from "./dom.js";
 import { hero, piles } from "./receipt.js";
 import { say } from "./states.js";
 import { appName } from "/lib/apps.js";
@@ -132,7 +132,7 @@ function chart(view, cols, extra) {
         "aria-label": `${name}: ${value}${any && text ? `. ${text}` : ""}`,
       },
       amount,
-      any && dots(layout(classes, wide, pitch, true)),
+      any && scaled(layout(classes, wide, pitch, true), wide * pitch),
     );
   });
   const axis = (c, i) =>
@@ -211,7 +211,7 @@ function breakdown(heading, rows, name, value, phone) {
           {},
           h("span", { class: "any" }, name(key)),
           h("span", { class: "n" }, b.amountText(amount)),
-          dots(layout(classes, 31, phone ? 10 : 12)),
+          scaled(layout(classes, 31, phone ? 10 : 12), 31 * (phone ? 10 : 12)),
           h("small", {}, tokensOf(amount, key === "" ? "gap" : key)),
         );
       }),
@@ -258,7 +258,7 @@ export function statistics(view, data) {
   const least = total.unknown && total.cents > 0;
   const big = total.unknown ? (total.cents ? money(total.cents, total.usd) : s.unreadable) : `≈ ${money(total.cents, total.usd)}`;
 
-  const peak = cols.length ? b.peak(cols, (c) => (period === "year" ? b.periodName("month", c.start) : b.dayName(c.start))) : null;
+  const peak = cols.length ? b.peak(cols, (c) => (period === "year" ? b.periodName("month", c.start).split(" ")[0] : b.dayName(c.start))) : null;
   const read = [peak?.text ?? "", peak ? parts(peak.column.board) : ""];
   const items = shownLines(board).map((key) => {
     const amount = board.lines[key];

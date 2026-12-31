@@ -2,6 +2,7 @@
 // What it says is `receiptModel`, the same as the window before it; no request leaves the computer for it.
 import { LETTERS } from "./brand.js";
 import { pileDots, receiptModel, unitLine } from "./receipt.js";
+import { PILE } from "/lib/dots.js";
 import { STRINGS as s } from "/lib/strings.js";
 
 const WIDTH = 480;
@@ -103,10 +104,11 @@ function paint(ctx, model, colors) {
   if (model.total > 0) y += write(unitLine(model.total), SIDE, y, { color: colors.muted }) + 8;
   const textX = SIDE + PILE_WIDTH + 14;
   const textWidth = WIDTH - SIDE - textX;
+  // One factor for every line, as on the page.
+  const scale = PILE_WIDTH / PILE.width;
   for (const item of model.piles) {
     const drawing = pileDots(item, model.total);
-    const scale = Math.min(1, PILE_WIDTH / drawing.width);
-    for (const d of drawing.dots) {
+        for (const d of drawing.dots) {
       const x = SIDE + d.x * scale;
       const dy = y + d.y * scale;
       const color = d.cls === "d2" ? colors.f2 : colors.f1;

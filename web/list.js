@@ -3,10 +3,8 @@ import { dots, h, svg } from "./dom.js";
 import { status } from "./receipt.js";
 import { amountText, dayOf, rowAmount, shortMonth, weekdayName } from "/lib/board.js";
 import { dot, LIST, listCount } from "/lib/dots.js";
+import { keyOf, PAGE } from "/lib/screen.js";
 import { STRINGS as s } from "/lib/strings.js";
-
-export const PAGE = 50;
-export const keyOf = (row) => `${row.provider}:${row.sessionId}`;
 
 /** The same box in every row, and dots that start at the same place, also when there are none. */
 function rowDots(amount, phone) {

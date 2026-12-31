@@ -69,7 +69,7 @@ const TYPES: Record<string, string> = {
 };
 
 /** The compiled modules the page shares with the terminal. None of them needs Node. */
-export const SHARED_MODULES = ["apps", "board", "dots", "product", "render", "share", "strings", "text"];
+export const SHARED_MODULES = ["apps", "board", "dots", "product", "render", "screen", "share", "strings", "text"];
 
 export interface Asset {
   type: string;

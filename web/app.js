@@ -2,11 +2,12 @@
 import { brand } from "./brand.js";
 import { h } from "./dom.js";
 import { receiptImage } from "./image.js";
-import { keyOf, list, PAGE } from "./list.js";
+import { list } from "./list.js";
 import { article } from "./receipt.js";
 import { labelsFor, statistics } from "./stats.js";
 import { command, loading, message, settingsForm } from "./states.js";
 import { columns, dayOf, daysBetween, firstDay, longDate } from "/lib/board.js";
+import * as sc from "/lib/screen.js";
 import { shareText } from "/lib/share.js";
 import { STRINGS as s } from "/lib/strings.js";
 
@@ -41,7 +42,7 @@ let route = read();
 let data;
 let failure = null;
 const forget = () => {
-  data = { status: null, settings: null, list: null, limit: 0, receipts: new Map(), stats: new Map(), statsFailed: false };
+  data = sc.nothingFetched();
   failure = null;
 };
 forget();
@@ -65,87 +66,39 @@ function expired(error) {
   return error.status === 401;
 }
 
-async function loadList(limit) {
-  if (data.list && data.limit >= limit) return;
-  data.list = await api(`/v1/list?limit=${limit}`);
-  data.limit = limit;
-}
-
 /** How many rows to show: the pages asked for, and those up to the opened receipt. */
 function shownRows() {
-  const asked = Math.max(PAGE, Math.ceil((Number(route.n) || PAGE) / PAGE) * PAGE);
-  const at = data.list.rows.findIndex((row) => keyOf(row) === route.open);
-  return Math.max(asked, Math.ceil((at + 1) / PAGE) * PAGE);
+  const at = data.list.rows.findIndex((row) => sc.keyOf(row) === route.open);
+  return Math.max(sc.pageRows(route.n), Math.ceil((at + 1) / sc.PAGE) * sc.PAGE);
 }
 
-/** The receipt the home screen shows: the opened one, or on a wide screen the newest. */
-function currentKey() {
-  if (route.open) return route.open;
-  return narrow.matches || !data.list?.rows.length ? "" : keyOf(data.list.rows[0]);
-}
-
-async function loadReceipt(key) {
-  if (!key || data.receipts.has(key)) return;
-  const [provider, ...id] = key.split(":");
-  try {
-    const made = await api(`/v1/receipt?${new URLSearchParams({ provider, id: id.join(":") })}`);
-    data.receipts.set(key, made);
-  } catch (error) {
-    // Gone since the list was made, or an address that names nothing: the list stands without it.
-    if (error.status !== 404) throw error;
-    data.receipts.set(key, null);
-  }
-}
-
-async function load() {
-  const base = [];
-  if (!data.status) base.push(api("/v1/status").then((v) => (data.status = v)));
-  if (!data.settings) base.push(api("/v1/settings").then((v) => (data.settings = v)));
-  const asked = Math.max(PAGE, Math.ceil((Number(route.n) || PAGE) / PAGE) * PAGE);
-  base.push(loadList(asked));
-  await Promise.all(base);
-
-  if (route.view === "home") {
-    // An address can name a receipt further down than what is loaded.
-    if (route.open && data.list.rows.length < data.list.count && !data.list.rows.some((r) => keyOf(r) === route.open))
-      await loadList(data.list.count);
-    await loadReceipt(currentKey());
-  }
-  if (route.view === "stats" && data.list.count) {
-    const kinds = new Set(["day", route.period, route.period === "year" ? "month" : "day"]);
-    try {
-      await Promise.all(
-        [...kinds]
-          .filter((kind) => !data.stats.has(kind))
-          .map(async (kind) =>
-            data.stats.set(kind, await api(`/v1/stats?${new URLSearchParams({ period: kind, tz: timeZone })}`)),
-          ),
-      );
-      data.statsFailed = false;
-    } catch (error) {
-      if (error.status === 401) throw error;
-      data.statsFailed = true;
-    }
-  }
-}
+const currentKey = () => sc.currentKey(route.open, narrow.matches, data.list);
 
 const needsFetch = () =>
   !failure &&
   (!data.list || (route.view === "stats" && !data.statsFailed && !data.stats.has(route.period)));
 
-let turn = 0;
+const turn = sc.latestOnly();
 /** Fetches what the address needs and draws it. */
 async function show() {
-  const mine = ++turn;
+  const latest = turn();
+  const into = data;
+  const want = { ...route, timeZone, narrow: narrow.matches };
   // "Loading" only when an answer takes noticeably long.
-  const wait = needsFetch() ? setTimeout(() => mine === turn && render(true), 300) : 0;
+  const wait = needsFetch() ? setTimeout(() => latest() && render(true), 300) : 0;
+  let failed = null;
+  let statsFailed = false;
   try {
-    if (!failure) await load();
+    if (!failure) ({ statsFailed } = await sc.loadScreen(api, into, want));
   } catch (error) {
-    if (!expired(error)) failure = "error";
+    failed = error;
   }
   clearTimeout(wait);
-  if (mine === turn) render();
+  // The screen has moved on: neither this answer nor its error is about it.
+  if (!latest()) return;
+  if (failed && !expired(failed)) failure = "error";
+  if (want.view === "stats") into.statsFailed = statsFailed;
+  render();
 }
 
 const collectedDay = () => (data.status?.lastCollectedMs ? dayOf(data.status.lastCollectedMs, timeZone) : null);
@@ -254,7 +207,11 @@ function content(waiting) {
   if (route.view === "settings")
     return settingsForm(form ?? { idle: data.settings.idleHours, hide: data.settings.hideOnShare }, note);
   if (!data.list.count) return message(s.emptyTitle, s.emptyBody, "scan");
-  if (route.view === "stats") return statistics(statsView(), statsData());
+  if (route.view === "stats") {
+    const found = statsData();
+    // Asked for and not yet here is not the same as failed.
+    return found || data.statsFailed ? statistics(statsView(), found) : loading();
+  }
   return home();
 }
 
@@ -280,7 +237,12 @@ function render(waiting = false) {
   for (const key of opened) app.querySelector(`details[data-k="${key}"]`)?.setAttribute("open", "");
   drawn = waiting || failure ? "" : fitted();
   if (!waiting) drawShare();
-  if (focused && !dialog.open) app.querySelector(`[data-k="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+  if (focused && !dialog.open) {
+    let target = app.querySelector(`[data-k="${CSS.escape(focused)}"]`);
+    // The step to a later period is off at the current one; focus stays with the steps.
+    if (target?.disabled) target = app.querySelector('[data-k="prev"]');
+    target?.focus({ preventScroll: true });
+  }
 }
 
 // The share window.
@@ -290,15 +252,19 @@ let once = false;
 let pushed = false;
 
 const sharing = () => (route.share && !failure ? data.receipts.get(currentKey()) : null);
-const hideTitle = () => data.settings.hideOnShare && !once;
+const gate = sc.shareGate(() => api("/v1/settings"));
+const hideTitle = () => !gate.state || (gate.state.hide && !once);
 
 function drawShare() {
   const receipt = sharing();
   if (!receipt) {
     once = false;
+    gate.close();
     if (dialog.open) dialog.close();
     return;
   }
+  // Nothing of the receipt is put in the window before the setting is known.
+  if (!gate.state) return void gate.open(drawShare);
   const hidden = hideTitle();
   const focused = document.activeElement?.id;
   const button = (act, label, look) => h("button", { type: "button", class: `btn ${look}`, "data-act": act }, label);
@@ -314,7 +280,7 @@ function drawShare() {
         " ",
         h("a", { href: address({ view: "settings", open: "" }) }, s.changeSettings),
       ),
-      data.settings.hideOnShare &&
+      gate.state.canShow &&
         h("label", { class: "chk" }, h("input", { type: "checkbox", id: "once", checked: once }), s.showTitleOnce),
       h(
         "div",
@@ -372,9 +338,11 @@ function leave(change) {
 
 async function more() {
   const before = shownRows();
-  history.replaceState(history.state, "", address({ n: String(before + PAGE) }));
+  history.replaceState(history.state, "", address({ n: String(before + sc.PAGE) }));
   route = read();
+  const at = route;
   await show();
+  if (at !== route) return;
   app.querySelectorAll(".row")[before]?.focus();
 }
 
@@ -390,7 +358,7 @@ const ACTS = {
     forget();
     show();
   },
-  png: () => download().catch(() => say(s.copyFailed)),
+  png: () => download().catch(() => say(s.imageFailed)),
   copy: () =>
     Promise.resolve()
       .then(() => navigator.clipboard.writeText(shareText(sharing(), { hideTitle: hideTitle(), timeZone })))
@@ -410,6 +378,7 @@ document.addEventListener("click", (event) => {
 dialog.addEventListener("close", () => {
   if (!route.share) return;
   once = false;
+  gate.close();
   if (pushed) history.back();
   else leave({ share: "" });
   pushed = false;
@@ -485,8 +454,10 @@ async function moved() {
     note = "";
   }
   if (!route.share) pushed = false;
+  const at = route;
   await show();
-  if (route.view !== "home") return;
+  // Moved again while fetching: the later move places the focus.
+  if (at !== route || route.view !== "home") return;
   if (was.share && !route.share) app.querySelector('[data-k="share"]')?.focus({ preventScroll: true });
   else if (narrow.matches && route.open && route.open !== was.open) {
     scrollTo(0, 0);

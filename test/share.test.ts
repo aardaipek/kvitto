@@ -208,7 +208,7 @@ test("open says when collecting failed and opens the page all the same", { skip:
     try {
       const opened = await run(["open"], { KVITTO_BROWSER: "true" });
       assert.equal(opened.status, 0, `${failing}: ${opened.stderr}`);
-      assert.equal(opened.stderr, "Could not collect new sessions; showing what is already saved. Run: kvitto scan\n", failing);
+      assert.equal(opened.stderr, "Could not collect some sessions; showing what is already saved. To try again, run: kvitto scan\n", failing);
       assert.match(opened.stdout, /^Opened http:\/\/127\.0\.0\.1:\d+ in your browser\.\n$/, failing);
     } finally {
       close();

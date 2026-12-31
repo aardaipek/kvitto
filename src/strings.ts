@@ -140,6 +140,7 @@ export const STRINGS = {
   copyText: "Copy text",
   copied: "Text copied",
   copyFailed: "The text could not be copied. Try again or download the image.",
+  imageFailed: "The image could not be made. Try again or copy the text.",
   loading: "Loading",
   emptyTitle: "No receipts yet.",
   emptyBody:
@@ -155,7 +156,8 @@ export const STRINGS = {
     `Could not open a browser. Set KVITTO_BROWSER to your browser program, then run: ${name} open`,
   openUnsupported: (name: string) =>
     `Opening the browser is not available on Windows yet. To see your receipts, run: ${name} list`,
-  collectFailed: (name: string) => `Could not collect new sessions; showing what is already saved. Run: ${name} scan`,
+  collectFailed: (name: string) =>
+    `Could not collect some sessions; showing what is already saved. To try again, run: ${name} scan`,
   byModel: "By model",
   byProvider: "By app",
   byLine: "Where it went",
