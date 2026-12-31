@@ -1,0 +1,41 @@
+name: Bug report
+description: Something does not work as described
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Do not attach session logs, receipt titles, backups or the key file.** They can hold your messages, file
+        paths and code.
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Use a made-up example if a log is needed.
+  - type: input
+    id: version
+    attributes:
+      label: kvitto version or commit
+      description: If the app is running, the "App answers" line of `kvitto doctor` shows the version.
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Operating system, Node.js version and Docker version
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `kvitto doctor`
+      description: >
+        It contains paths from your computer, which usually include your user name (the Docker program and endpoint,
+        the kvitto folder, the settings file and the log folder). Replace them before you paste.
+      render: text

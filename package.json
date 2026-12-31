@@ -1,0 +1,47 @@
+{
+  "name": "kvitto",
+  "version": "0.8.0",
+  "private": true,
+  "description": "Local cost receipts for Claude Code sessions: what each one cost and where the tokens went.",
+  "license": "MIT",
+  "author": "aardaipek",
+  "homepage": "https://github.com/aardaipek/kvitto#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aardaipek/kvitto.git"
+  },
+  "bugs": {
+    "url": "https://github.com/aardaipek/kvitto/issues"
+  },
+  "keywords": [
+    "claude-code",
+    "cost",
+    "token-usage",
+    "receipt",
+    "cli",
+    "local-first"
+  ],
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "kvitto": "dist/src/cli.js"
+  },
+  "files": [
+    "dist/src",
+    "Dockerfile",
+    ".dockerignore"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "tsc && node scripts/test.mjs",
+    "test:docker": "tsc && node --test dist/test/e2e/docker.test.js",
+    "prepare": "tsc"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "~5.9.0"
+  }
+}
