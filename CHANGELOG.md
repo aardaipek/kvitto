@@ -2,8 +2,8 @@
 
 ## 0.9.0
 
-- `open` shows the saved receipts in the browser, on a plain page for now (macOS and Linux). The full dashboard is not
-  there yet.
+- `open` shows the saved receipts in the browser (macOS and Linux): a list, one receipt, statistics by day, week, month
+  and year, settings, and sharing as an image or text.
 - `share` prints one receipt as text to paste, with the title hidden unless the setting says otherwise.
 - New wording in the terminal, for example "First message", "Re-reading earlier text" and "Estimated total (USD)".
 - A total that is only a minimum shows no shares.

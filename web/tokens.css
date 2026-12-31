@@ -1,0 +1,32 @@
+/* Every colour has one meaning. The shared receipt is always light. */
+:root,
+:root .shot {
+  color-scheme: light;
+  --page: #c5dff0;
+  --sheet: #ffffff;
+  --ink: #0a2740;
+  --muted: #34526a;
+  --line: #8fb3cb;
+  /* first messages; small dot: re-reading; ring: no breakdown */
+  --f1: #0a2740;
+  /* later messages */
+  --f2: #c4531a;
+  /* an amount without its breakdown */
+  --plain: #4a6d86;
+  --focus: #b3260a;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0b1a27;
+    --sheet: #1a3950;
+    --ink: #e8f2f9;
+    --muted: #abc6d9;
+    --line: #41627b;
+    --f1: #e8f2f9;
+    --f2: #f58f53;
+    --plain: #7fa0b7;
+    --focus: #ffc53d;
+  }
+}

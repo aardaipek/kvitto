@@ -51,10 +51,10 @@ Today:
 - A receipt in the terminal
 - Saved receipts in a local Docker app, with `list`, `stats`, `backup` and `restore`
 - One receipt as text to paste, with `share`
-- A page in your browser, with `open`. For now it is a plain list of receipts.
+- A page in your browser, with `open`: saved receipts, statistics, settings, and sharing a receipt as an image or text
 - Optional automatic saving through Claude Code hooks (macOS and Linux). It is new and little tested.
 
-Not yet: Codex, Antigravity, the full browser dashboard, sharing as an image, an npm package, a prebuilt Docker image,
+Not yet: Codex, Antigravity, an npm package, a prebuilt Docker image,
 and automatic saving and `open` on Windows.
 
 ## Privacy
@@ -201,4 +201,5 @@ problems as described in [SECURITY.md](SECURITY.md).
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The font in `web/fonts/` is Recursive, under the
+[SIL Open Font License](web/fonts/Recursive-OFL.txt).
