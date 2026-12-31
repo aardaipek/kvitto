@@ -186,7 +186,7 @@ async function saveSources(api: Api, root: string, refs: SessionRef[], from: Rec
 async function receiptOf(
   wanted: string | undefined,
   flags: Flags,
-): Promise<{ view: ReceiptView; settings: Settings; notes: string[] }> {
+): Promise<{ view: ReceiptView; hideTitle: boolean; notes: string[] }> {
   const installed = loadConfig();
   const copy = settingsCopy();
   let api: Api | null = null;
@@ -260,7 +260,8 @@ async function receiptOf(
   if (!view) throw new Failure(wanted === undefined ? s.noLogs(root) : s.noSession(wanted));
 
   if (notSaved) notes.push(notSaved(copy ? s.settingsFrom(copy.savedAt.slice(0, 10)) : s.settingsDefault));
-  return { view, settings, notes };
+  // The local copy may be older than a choice to hide: without the app's own answer the title stays hidden.
+  return { view, hideTitle: api ? settings.hideOnShare : true, notes };
 }
 
 export async function show(wanted: string | undefined, flags: Flags): Promise<number> {
@@ -271,8 +272,8 @@ export async function show(wanted: string | undefined, flags: Flags): Promise<nu
 }
 
 export async function share(wanted: string | undefined, flags: Flags): Promise<number> {
-  const { view, settings, notes } = await receiptOf(wanted, flags);
-  console.log(shareText(view, { hideTitle: settings.hideOnShare }));
+  const { view, hideTitle, notes } = await receiptOf(wanted, flags);
+  console.log(shareText(view, { hideTitle }));
   // Not part of what is pasted.
   for (const note of notes) console.error(`! ${note}`);
   return 0;
@@ -283,18 +284,21 @@ export async function open(): Promise<number> {
   const api = await connect();
   await syncSettings(api);
   if (process.platform !== "darwin" && process.platform !== "linux" && !process.env.KVITTO_BROWSER)
-    throw new Failure(s.openUnsupported);
+    throw new Failure(s.openUnsupported(PRODUCT_NAME));
   const root = adapter.defaultRoot();
+  let missed = false;
   try {
-    if (adapter.listSessions(root).length) await scan(api, adapter, root);
+    if (adapter.listSessions(root).length) missed = (await scan(api, adapter, root)).failed > 0;
   } catch (error) {
     // What is already saved is still worth showing.
     if (error instanceof Unreachable) throw error;
+    missed = true;
   }
+  if (missed) console.error(s.notCollected(PRODUCT_NAME));
   const { code } = await api.json<{ code: string }>("POST", "/v1/open-code", {});
   const address = `http://127.0.0.1:${loadConfig()!.port}`;
   // The address with the code is never printed: a terminal keeps what it shows.
-  if (!(await openBrowser(`${address}/open?code=${code}`))) throw new Failure(s.browserFailed);
+  if (!(await openBrowser(`${address}/open?code=${code}`))) throw new Failure(s.browserFailed(PRODUCT_NAME));
   console.log(s.opened(address));
   return 0;
 }

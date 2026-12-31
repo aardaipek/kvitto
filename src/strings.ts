@@ -79,8 +79,11 @@ export const STRINGS = {
   app: "App",
   sessionOf: (app: string) => `${app} session`,
   opened: (address: string) => `Opened ${address} in your browser.`,
-  browserFailed: "Could not open a browser.",
-  openUnsupported: "Opening the browser is not available on Windows yet.",
+  browserFailed: (name: string) =>
+    `Could not open a browser. Set KVITTO_BROWSER to your browser program, then run: ${name} open`,
+  openUnsupported: (name: string) =>
+    `Opening the browser is not available on Windows yet. To see your receipts, run: ${name} list`,
+  notCollected: (name: string) => `Could not collect new sessions; showing what is already saved. Run: ${name} scan`,
   byModel: "By model",
   byProvider: "By app",
   byLine: "Where it went",

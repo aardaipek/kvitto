@@ -2,12 +2,13 @@
 
 ## 0.9.0
 
-- `open` shows the saved receipts in the browser, on a plain page for now (macOS and Linux). The full dashboard is not
-  there yet.
-- `share` prints one receipt as text to paste, with the title hidden unless the setting says otherwise.
+- `open` shows the saved receipts in the browser (macOS and Linux). The page has a list, statistics and settings, and
+  shares a receipt as a PNG image.
+- `share` prints one receipt as text to paste, with the title hidden unless you turn that off in the page's
+  settings.
 - New wording in the terminal, for example "First message", "Re-reading earlier text" and "Estimated total (USD)".
 - A total that is only a minimum shows no shares.
-- `GET /v1/receipt` gives the worked out receipt.
+- The app's `GET /v1/receipt` returns one calculated receipt.
 
 To update: `git pull`, `npm install && npm run build`, then `kvitto install` again. Saved receipts and backups are kept.
 

@@ -210,7 +210,10 @@ export function createApp(options: ServerOptions): Server {
         const accepted: [keyof Settings, Settings[keyof Settings]][] = [];
         for (const [key, value] of Object.entries(sent)) {
           if (!Object.hasOwn(DEFAULTS, key)) throw new Refusal(400, "unknown setting");
-          const parsed = parseSetting(key as keyof Settings, settingText(value as never));
+          // Only plain values are turned into text: an object can carry its own, broken, way of doing that.
+          const parsed = ["string", "number", "boolean"].includes(typeof value)
+            ? parseSetting(key as keyof Settings, settingText(value as never))
+            : null;
           if (parsed === null)
             throw new Refusal(
               400,
