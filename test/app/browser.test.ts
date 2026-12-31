@@ -121,6 +121,10 @@ test("a session reads and changes settings, and nothing else", async () => {
     assert.equal((await call("PUT", "/v1/settings", write, '{"idleHours":5,"hideOnShare":false}')).status, 200);
     assert.deepEqual(store.settings(), { idleHours: 5, hideOnShare: false });
     assert.equal((await call("PUT", "/v1/settings", write, "null")).status, 400);
+    // A value of the wrong type is the sender's mistake, not the app's failure.
+    for (const value of ['{"toString":1}', '{"valueOf":1,"toString":1}', "[5]", "null"])
+      for (const key of ["idleHours", "hideOnShare"])
+        assert.equal((await call("PUT", "/v1/settings", write, `{"${key}":${value}}`)).status, 400, `${key} ${value}`);
 
     const before = store.count();
     const receipt = JSON.stringify({ contract: CONTRACT, receipt: payload({ "s2.jsonl": [human(0), assistant(1, "b", { out: 1 })] }, "s2") });

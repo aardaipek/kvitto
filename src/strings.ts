@@ -151,8 +151,11 @@ export const STRINGS = {
   expiredTitle: "This page has expired.",
   expiredBody: "To open it again, run this in a terminal:",
   opened: (address: string) => `Opened ${address} in your browser.`,
-  browserFailed: "Could not open a browser.",
-  openUnsupported: "Opening the browser is not available on Windows yet.",
+  browserFailed: (name: string) =>
+    `Could not open a browser. Set KVITTO_BROWSER to your browser program, then run: ${name} open`,
+  openUnsupported: (name: string) =>
+    `Opening the browser is not available on Windows yet. To see your receipts, run: ${name} list`,
+  collectFailed: (name: string) => `Could not collect new sessions; showing what is already saved. Run: ${name} scan`,
   byModel: "By model",
   byProvider: "By app",
   byLine: "Where it went",

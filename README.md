@@ -51,11 +51,11 @@ Today:
 - A receipt in the terminal
 - Saved receipts in a local Docker app, with `list`, `stats`, `backup` and `restore`
 - One receipt as text to paste, with `share`
-- A page in your browser, with `open`: saved receipts, statistics, settings, and sharing a receipt as an image or text
+- A page in your browser, with `open`. It lists the saved receipts, shows statistics and settings, and can share a
+  receipt as a PNG image or as text.
 - Optional automatic saving through Claude Code hooks (macOS and Linux). It is new and little tested.
 
-Not yet: Codex, Antigravity, an npm package, a prebuilt Docker image,
-and automatic saving and `open` on Windows.
+Not yet: Codex, Antigravity, an npm package, a prebuilt Docker image, and automatic saving and `open` on Windows.
 
 ## Privacy
 
@@ -79,11 +79,13 @@ and no message text or plain file path beyond what a title quotes.
 **In the browser:** `kvitto open` gives the browser a code that works once, within 60 seconds, and the browser gets a
 cookie for 12 hours. With it a page can read the saved receipts and change the settings. It cannot add, back up or
 restore data, and it never gets the key. Browsers do not keep cookies apart by port, so another server on `127.0.0.1`
-that your browser visits can see the cookie. The address with the code is passed to the program that opens the browser,
-so other users of this computer may be able to see it for a moment.
+that your browser visits can see the cookie, and could use it to read your receipts and change the settings. The
+address with the code is passed to the program that opens the browser, so other users of this computer may be able to
+see it for a moment.
 
-**Shared text:** `kvitto share` leaves out the session title unless hiding it is turned off. It holds no session id and
-no time of day.
+**Shared text:** `kvitto share` leaves out the session title unless you turn this off in the settings on the page that
+`kvitto open` shows. It also leaves the title out when the app cannot give the current setting. The text holds no
+session id and no time of day.
 
 **Not sent:** kvitto sends no data to the internet, has no telemetry, calls no model and spends no tokens. Installing
 downloads the build tools from npm and the Node base image from Docker Hub.
@@ -152,8 +154,8 @@ rm -rf ~/.kvitto
 | --- | --- |
 | `show [session]` | Receipt of one session, by id or id prefix (default: the most recent); saves it if the app is running |
 | `scan` | Reads the logs and saves what is new or changed |
-| `share [session]` | One receipt as text to paste; the title is hidden by default |
-| `open` | Collects new sessions, then opens the saved receipts in your browser (macOS and Linux) |
+| `share [session]` | One receipt as text to paste; the title is hidden unless you change this in the page's settings |
+| `open` | Collects new and changed sessions, then opens your saved receipts in the browser (macOS and Linux) |
 | `list [--all]` | Saved receipts, newest first |
 | `stats [day\|week\|month\|year] [--all]` | Totals per period, model, app and line |
 | `config [set idle-hours <value>]` | Hours of silence after which a session counts as finished (1 to 720, default 24) |
@@ -174,7 +176,7 @@ open the address.
 The receipt says how it got the total: Claude Code's own cost estimate, that estimate plus later usage, or the sum from
 the log. Costs calculated from the log use standard API prices. Your actual charges may differ. When a cost cannot be
 read, the receipt says `Could not read` instead of zero. When part of a log cannot be read, the total says `at least`
-and no shares are shown. [Details](docs/how-it-works.md).
+and no shares are shown, unless the total is Claude Code's own estimate. [Details](docs/how-it-works.md).
 
 ## Known limits
 
@@ -186,7 +188,7 @@ and no shares are shown. [Details](docs/how-it-works.md).
 - Notices that another app sends as ordinary text can be counted as your message. This moves cost between the first and
   later lines; the total does not change.
 - Prices do not include batch discounts, negotiated discounts or taxes.
-- The whole tool has been tried on macOS only, and the page in Safari and Chrome only.
+- The whole tool has been tried on macOS only, and the page only in Safari and Chrome.
 
 ## Contributing
 

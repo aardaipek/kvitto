@@ -156,7 +156,7 @@ test("open gives the default browser a code that works once; share prints the sa
     encoding: "utf8",
   });
   assert.equal(failed.status, 1);
-  assert.equal(failed.stderr, "Could not open a browser.\n");
+  assert.equal(failed.stderr, "Could not open a browser. Set KVITTO_BROWSER to your browser program, then run: kvitto open\n");
 
   const shared = ok("share", "s2");
   assert.match(shared, /^Estimated total \(USD\): /);

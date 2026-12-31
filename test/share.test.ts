@@ -1,7 +1,9 @@
 // What leaves the computer as pasted text: the field list, its order, and what it must never hold.
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, readdirSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { createServer, type RequestListener } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -10,6 +12,7 @@ import { claudeAdapter } from "../src/providers/claude.js";
 import { buildReceipt } from "../src/receipt.js";
 import { renderReceipt } from "../src/render.js";
 import { shareFields, shareText, type ReceiptView } from "../src/share.js";
+import { APP_VERSION, CONTRACT } from "../src/version.js";
 import { assistant, human, makeRoot, type Line } from "./helpers.js";
 
 const view = (files: Record<string, Line[]>, complete?: boolean): ReceiptView => {
@@ -127,6 +130,90 @@ test("share in the terminal hides the title by default and keeps its notes out o
   assert.match(run("show", "s1").stdout, new RegExp(SECRET));
   assert.equal(run("share", "zzz").status, 1);
   assert.match(run("open").stderr, /not installed/);
+});
+
+/** An installed home whose saved copy says to show titles, and an app that answers as told. null: nothing listens. */
+async function installed(answer: RequestListener | null) {
+  const app = createServer(answer ?? undefined);
+  await new Promise<void>((ok) => app.listen(0, "127.0.0.1", ok));
+  const { port } = app.address() as AddressInfo;
+  if (!answer) await new Promise((ok) => app.close(ok));
+  const home = mkdtempSync(join(tmpdir(), "kvitto-home-"));
+  writeFileSync(join(home, "config.json"), JSON.stringify({ port, project: "x" }));
+  writeFileSync(join(home, "key"), "k".repeat(43));
+  const copy = { savedAt: "2026-12-30T10:00:00Z", settings: { idleHours: 24, hideOnShare: false } };
+  writeFileSync(join(home, "settings-copy.json"), JSON.stringify(copy));
+  const env = { ...process.env, CLAUDE_CONFIG_DIR: makeRoot({ "s1.jsonl": titled }), KVITTO_HOME: home };
+  const run = (args: string[], extra: NodeJS.ProcessEnv = {}) =>
+    new Promise<{ status: number | null; stdout: string; stderr: string }>((ok) => {
+      const child = spawn(process.execPath, [cli, ...args], { env: { ...env, ...extra } });
+      let stdout = "";
+      let stderr = "";
+      child.stdout.on("data", (d) => (stdout += d));
+      child.stderr.on("data", (d) => (stderr += d));
+      child.on("close", (status) => ok({ status, stdout, stderr }));
+    });
+  const close = () => {
+    app.closeAllConnections();
+    app.close();
+  };
+  return { run, close };
+}
+
+const status = (version: string) => JSON.stringify({ contract: CONTRACT, version });
+
+test("share hides the title whenever the app cannot give the setting, whatever the saved copy says", async () => {
+  const cases: [string, RequestListener | null, RegExp][] = [
+    ["no connection", null, /Could not reach Docker/],
+    ["another version", (_, response) => response.end(status("0.8.0")), /different versions/],
+    [
+      "refused",
+      (request, response) => {
+        if (request.url === "/v1/status") return response.end(status(APP_VERSION));
+        response.writeHead(500);
+        response.end(JSON.stringify({ error: "internal error" }));
+      },
+      /This receipt was not saved: internal error/,
+    ],
+  ];
+  for (const [name, answer, note] of cases) {
+    const { run, close } = await installed(answer);
+    try {
+      const shared = await run(["share", "s1"]);
+      assert.equal(shared.status, 0, `${name}: ${shared.stderr}`);
+      assert.match(shared.stdout, /^Claude Code session$/m, name);
+      assert.doesNotMatch(shared.stdout + shared.stderr, new RegExp(SECRET), name);
+      assert.match(shared.stderr, note, name);
+    } finally {
+      close();
+    }
+  }
+});
+
+test("open says when collecting failed and opens the page all the same", { skip: process.platform === "win32" }, async () => {
+  for (const failing of ["/v1/fingerprints", "/v1/receipts"]) {
+    const answers: Record<string, unknown> = {
+      "/v1/status": JSON.parse(status(APP_VERSION)),
+      "/v1/settings": { idleHours: 24, hideOnShare: true },
+      "/v1/fingerprints": [],
+      "/v1/receipts": { outcome: "stored" },
+      "/v1/collected": {},
+      "/v1/open-code": { code: "made-up" },
+    };
+    const { run, close } = await installed((request, response) => {
+      request.resume();
+      if (request.url === failing) response.writeHead(500);
+      response.end(JSON.stringify(request.url === failing ? { error: "internal error" } : answers[request.url!]));
+    });
+    try {
+      const opened = await run(["open"], { KVITTO_BROWSER: "true" });
+      assert.equal(opened.status, 0, `${failing}: ${opened.stderr}`);
+      assert.equal(opened.stderr, "Could not collect new sessions; showing what is already saved. Run: kvitto scan\n", failing);
+      assert.match(opened.stdout, /^Opened http:\/\/127\.0\.0\.1:\d+ in your browser\.\n$/, failing);
+    } finally {
+      close();
+    }
+  }
 });
 
 test("the modules the page loads import only each other", () => {

@@ -28,11 +28,10 @@ other agents, hook text and command output are not messages. The prompt that ope
 when an agent wrote it. Calls of a subagent belong to the message during which it started. A prompt you queued while
 the agent was working is a message too, even when its text repeats an earlier one.
 
-**Cost.** API list price per call, from the table in `src/pricing.ts`, checked on 2026-12-30 against
+**Cost.** Standard API price per call, from the table in `src/pricing.ts`, checked on 2026-12-30 against
 [Anthropic's pricing page](https://platform.claude.com/docs/en/about-claude/pricing). It covers 5 minute and 1 hour
 cache writes, the long prompt tier of Haiku 5.5, fast mode, US-only inference and web search fees recorded in the log.
-Model ids must match exactly; only a release date suffix is ignored. A subscription may not charge this amount
-separately.
+Model ids must match exactly; only a release date suffix is ignored. Your subscription may cover this usage.
 
 **The total.** When Claude Code wrote its own cost figure for the session and nothing was used afterwards, and it is not
 lower than the sum from the log (with a call that has no price or counts: than what the other calls cost), that figure
@@ -110,8 +109,8 @@ one may warn about `Interrupt` in every session).
   database. It takes nothing from the hook input.
 - Without the hook entries, run `scan` yourself.
 - When Docker is running again, the next background collection can save receipts from logs still on disk. Run `scan`
-  to collect them and wait for the result. `show`, `list` and `stats` also start the collector, so their own output may
-  not have them yet.
+  to collect them and wait for the result. `show`, `share`, `list` and `stats` also start the collector, so their own
+  output may not have them yet.
 - A resumed session is *in progress* again and its new calls are added.
 - Your other hooks and settings stay. A backup is kept in `~/.kvitto/settings-before-hook.json`
   (`$KVITTO_HOME` if set). `install` does not touch a settings file that is read only, cannot be read as JSON, or is
@@ -146,8 +145,8 @@ With `KVITTO_HOME`, `config.json` in that folder names the project. The volume i
 
 ## The browser
 
-`open` collects new sessions, asks the app for a code with the key, and gives the default browser the address
-`http://127.0.0.1:<port>/open?code=…`. The app accepts the code once, within 60 seconds, answers with a session cookie
+`open` collects new and changed sessions, asks the app for a code with the key, and gives the default browser the
+address `http://127.0.0.1:<port>/open?code=…`. The app accepts the code once, within 60 seconds, answers with a session cookie
 (`HttpOnly`, `SameSite=Strict`, 12 hours) and redirects to `/`, so the code does not stay in the address bar. Codes and
 sessions are kept in memory, as hashes: they are not in the database or in backups, and restarting the app ends every
 session. Run `open` again then.
