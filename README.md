@@ -1,4 +1,9 @@
-# kvitto
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/readme-header-dark.svg">
+    <img src="assets/readme-header-light.svg" alt="kvitto" width="100%">
+  </picture>
+</p>
 
 A cost receipt for each Claude Code session, made on your computer. *Kvitto* is Swedish for "receipt".
 
